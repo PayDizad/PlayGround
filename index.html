@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>صيد السمك</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071722;font-family:Tahoma,"Segoe UI",sans-serif;color:white;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none}.top{position:absolute;right:18px;left:18px;top:16px;display:flex;justify-content:space-between;align-items:flex-start}.card{background:rgba(4,25,39,.72);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.25);backdrop-filter:blur(8px)}.stats{display:flex;gap:10px}.stat{min-width:84px;text-align:center}.stat b{display:block;color:#ffd166;font-size:20px}.stat span{font-size:11px;color:#bad0dc}
+#aim{position:absolute;left:50%;top:50%;width:58px;height:58px;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.75);border-radius:50%;box-shadow:0 0 0 8px rgba(255,255,255,.05)}#aim:before,#aim:after{content:"";position:absolute;background:white}#aim:before{width:12px;height:2px;left:23px;top:28px}#aim:after{width:2px;height:12px;left:28px;top:23px}
+#cast{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);width:92px;height:92px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:linear-gradient(145deg,#ff8a38,#f04d33);box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 2px 8px rgba(255,255,255,.35);font-size:17px;font-weight:bold;color:white;pointer-events:auto;direction:rtl}#cast:active{transform:translateX(-50%) scale(.94)}
+#message{position:absolute;left:50%;top:23%;transform:translateX(-50%);font-weight:bold;font-size:18px;text-shadow:0 2px 6px #000;background:rgba(5,28,43,.7);border-radius:20px;padding:8px 16px;opacity:0;transition:.25s}#message.show{opacity:1}
+#start{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(rgba(5,26,39,.25),rgba(5,26,39,.7));pointer-events:auto;text-align:center}#start.hide{display:none}.panel{max-width:520px;margin:20px;border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:28px;background:rgba(4,29,43,.9);box-shadow:0 20px 60px rgba(0,0,0,.45)}h1{margin:0 0 8px;font-size:38px}#start p{color:#bed2dc;line-height:1.8}#play{border:0;border-radius:14px;padding:14px 34px;font-size:18px;font-weight:bold;color:white;background:#32b873;box-shadow:0 8px 20px rgba(50,184,115,.25);cursor:pointer}
+#meter{position:absolute;right:24px;bottom:28px;width:170px;height:16px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);overflow:hidden}#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#46b9ff,#79dc70,#ffd166)}
+@media(max-width:700px){.top{right:8px;left:8px;top:8px}.stats{gap:5px}.stat{min-width:62px;padding:7px}.stat b{font-size:16px}.title-card{display:none}#cast{bottom:18px;width:78px;height:78px}#meter{right:12px;bottom:18px;width:120px}}</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="hud"><div class="top"><div class="card title-card">🎣 <b>خليج الملاك</b></div><div class="stats"><div class="card stat"><b id="score">0</b><span>النقاط</span></div><div class="card stat"><b id="fish">0/8</b><span>الأسماك</span></div><div class="card stat"><b id="time">60</b><span>ثانية</span></div></div></div><div id="aim"></div><div id="meter"><i id="fill"></i></div><button id="cast">إلقاء</button><div id="message"></div><div id="start"><div class="panel"><h1>صيد السمك</h1><p>تحرك نحو الظلال الملساء واقذف الخطّ في الماء.<br>استدر بالطواف أو الماوس، واسحب دائرة الصيد بالشاشة.</p><button id="play">ابدأ الصيد</button></div></div></div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,dpr,started=false,time=60,score=0,caught=0,last=0,cast=false,castT=0,hookX=0,hookY=.58,hasFish=false;
+const keys={},fish=[];for(let i=0;i<13;i++)fish.push({x:Math.random(),y:.58+Math.random()*.25,a:Math.random()*6.28,s:.12+Math.random()*.18,c:['#f2a65a','#65bdb5','#ef8e62','#82a7d1'][i%4],size:14+Math.random()*16});
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let mouse=false,mx=W/2,my=H/2;canvas.addEventListener('pointerdown',e=>{mouse=true;mx=e.clientX;my=e.clientY});addEventListener('pointermove',e=>{if(mouse){mx=e.clientX;my=e.clientY}});addEventListener('pointerup',()=>mouse=false);
+function msg(s){const m=document.getElementById('message');m.textContent=s;m.classList.add('show');clearTimeout(msg.t);msg.t=setTimeout(()=>m.classList.remove('show'),1400)}
+function startCast(){if(!started||cast||time<=0)return;cast=true;castT=0;hookX=mx/W;hookY=my/H;hasFish=false;msg('انتظر التقاط الشظية...')}
+document.getElementById('cast').addEventListener('click',startCast);document.getElementById('play').onclick=()=>{document.getElementById('start').classList.add('hide');started=true;last=performance.now();setInterval(()=>{if(started&&time>0){time--;document.getElementById('time').textContent=time;if(time===0){started=false;msg(caught>=8?'انتهى! مهمة مكتملة 🏆':'انتهى الوقت — حاول ثانية')}}},1000)};
+function lerp(a,b,t){return a+(b-a)*t}
+function drawSea(t){const horizon=H*.38;let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8ec9ce');g.addColorStop(.38,'#55aeb2');g.addColorStop(.39,'#127b86');g.addColorStop(1,'#053945');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+// distant sky and mountains
+ctx.fillStyle='#f3dfbd';ctx.beginPath();ctx.moveTo(0,horizon);ctx.lineTo(W*.18,horizon-90);ctx.lineTo(W*.31,horizon-25);ctx.lineTo(W*.48,horizon-70);ctx.lineTo(W*.67,horizon-20);ctx.lineTo(W*.82,horizon-82);ctx.lineTo(W,horizon-20);ctx.lineTo(W,horizon);ctx.fill();
+ctx.fillStyle='#b47e55';ctx.beginPath();ctx.moveTo(0,horizon);ctx.lineTo(W*.12,horizon-62);ctx.lineTo(W*.26,horizon);ctx.fill();ctx.beginPath();ctx.moveTo(W*.7,horizon);ctx.lineTo(W*.82,horizon-68);ctx.lineTo(W,horizon-5);ctx.fill();
+// sun
+ctx.fillStyle='rgba(255,230,170,.7)';ctx.beginPath();ctx.arc(W*.72,horizon*.42,38,0,7);ctx.fill();
+// pier
+ctx.fillStyle='#6f4328';ctx.fillRect(W*.03,horizon*.9,W*.12,H-horizon*.9);ctx.fillStyle='#9a6640';for(let i=0;i<8;i++)ctx.fillRect(W*.03+i*W*.015,horizon*.88,2,H-horizon*.88);ctx.fillStyle='#d0a272';ctx.fillRect(W*.03,horizon*.88,W*.12,7);
+// water glints
+ctx.strokeStyle='rgba(180,235,230,.15)';ctx.lineWidth=1;for(let y=horizon;y<H;y+=14){ctx.beginPath();for(let x=0;x<W;x+=16){let yy=y+Math.sin(x*.02+t*.002+y*.02)*3;ctx.lineTo(x,yy)}ctx.stroke()}
+}
+function drawBoat(t){let bx=W*.72,by=H*.45;ctx.save();ctx.translate(bx,by);ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(0,100,150,28,0,0,7);ctx.fill();ctx.fillStyle='#e6d0b2';ctx.beginPath();ctx.moveTo(-145,40);ctx.quadraticCurveTo(-110,100,110,92);ctx.quadraticCurveTo(145,75,155,38);ctx.quadraticCurveTo(20,22,-145,40);ctx.fill();ctx.fillStyle='#d85838';ctx.fillRect(-125,20,260,18);ctx.fillStyle='#6b3d29';ctx.fillRect(-95,-36,170,56);ctx.fillStyle='#9ac0c2';ctx.fillRect(-75,-25,130,32);ctx.fillStyle='#e8ddbd';ctx.fillRect(-15,-55,45,19);ctx.fillStyle='#5b3928';ctx.fillRect(-4,-80,8,26);ctx.strokeStyle='#2f4d50';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-80);ctx.lineTo(75,-35);ctx.stroke();ctx.restore();}
+function drawFish(f,t){let x=f.x*W,y=f.y*H+Math.sin(t*.001*f.s+f.a)*12;f.x+=f.s*.00035*(keys.ArrowLeft?-1:1); // subtle idle drift
+ctx.save();ctx.translate(x,y);ctx.scale(Math.sin(f.a+t*.0002)>0?.7:-.7,.7);ctx.rotate(Math.sin(t*.002+f.a)*.08);ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.ellipse(0,18,f.size*.8,5,0,0,7);ctx.fill();ctx.fillStyle=f.c;ctx.beginPath();ctx.ellipse(0,0,f.size,f.size*.55,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-f.size*.7,0);ctx.lineTo(-f.size*1.35,-f.size*.65);ctx.lineTo(-f.size*1.25,f.size*.55);ctx.closePath();ctx.fill();ctx.fillStyle='#162a35';ctx.beginPath();ctx.arc(f.size*.55,-f.size*.12,2.5,0,7);ctx.fill();ctx.restore();
+if(cast&&Math.abs(f.x-hookX)<.06&&Math.abs(f.y-hookY)<.12&&castT>.45&&!hasFish){hasFish=true;let gain=50+Math.round(f.size);score+=gain;caught++;document.getElementById('score').textContent=score;document.getElementById('fish').textContent=caught+'/8';msg('تم الصيد! +'+gain);f.x=Math.random();f.y=.62+Math.random()*.25;if(caught>=8){started=false;msg('مهمة مكتملة 🏆')}}}
+function drawHook(t){if(!cast)return;castT+=(t-last)/1000;if(castT>1.8){cast=false;if(!hasFish)msg('الخط فارغ — حاول مرة أخرى');return}let sx=W*.72,sy=H*.43,ex=lerp(sx,hookX*W,Math.min(castT*1.8,1)),ey=lerp(sy,hookY*H,Math.min(castT*1.8,1));ctx.strokeStyle='#bcd4d1';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.fillStyle='#ffb52e';ctx.beginPath();ctx.arc(ex,ey,5,0,7);ctx.fill();if(hasFish&&castT>1.1){cast=false}}
+function draw(t){let dt=t-last;last=t;drawSea(t);drawBoat(t);fish.forEach(f=>drawFish(f,t));drawHook(t);if(mouse){hookX=lerp(hookX,mx/W,.08);hookY=lerp(hookY,my/H,.08)}requestAnimationFrame(draw)}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
